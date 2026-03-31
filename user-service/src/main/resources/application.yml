@@ -1,0 +1,393 @@
+# ==========================================
+# 📦 USER SERVICE - ОБЩИЕ НАСТРОЙКИ
+# ==========================================
+spring:
+  application:
+    name: user-service
+
+  # Flyway управляет миграциями
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+
+  # Kafka Producer (общие настройки)
+  kafka:
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      acks: all
+      retries: 5
+      properties:
+        enable.idempotence: true
+        delivery.timeout.ms: 120000
+        # ✅ ИЗМЕНЕНИЕ: Правильный пакет interceptor
+        interceptor.classes: com.messenger.tracing.KafkaTracingProducerInterceptor
+
+  # gRPC Server
+  grpc:
+    server:
+      reflection:
+        enabled: true
+      port: 9091
+      address: 0.0.0.0
+
+  # Actuator
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus,loggers  # ← добавил loggers
+      base-path: /actuator
+  endpoint:
+    health:
+      show-details: always
+      probes:
+        enabled: true
+    prometheus:
+      enabled: true  # ← опционально, включено по умолчанию при наличии зависимости
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+        grpc.server.calls: true
+    export:
+      prometheus:
+        enabled: true
+
+  # Tracing (OpenTelemetry)
+  tracing:
+    sampling:
+      probability: 1.0
+
+# Server (для REST/Actuator)
+server:
+  port: 8081
+  shutdown: graceful
+  tomcat:
+    connection-timeout: 20000
+    threads:
+      max: 200
+      min-spare: 10
+
+# Logging
+logging:
+  level:
+    root: INFO
+    com.messenger: DEBUG
+    io.grpc: DEBUG
+    net.devh.boot.grpc: DEBUG
+    io.github.resilience4j: DEBUG
+  pattern:
+    console: "%d{HH:mm:ss.SSS} [%thread] %-5level %logger{36} - trace_id=%X{trace_id:-N/A} - %msg%n"
+
+# ==========================================
+# 🔹 APP-SPECIFIC PROPERTIES (наши конфиги)
+# ==========================================
+app:
+  security:
+    jwt-issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/messenger}
+    jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8180/realms/messenger/protocol/openid-connect/certs}
+    access-token-ttl-minutes: 15
+    refresh-token-ttl-days: 30
+    password-min-length: 8
+    enable-enumeration-protection: true
+
+  cache:
+    profile-ttl: 10m
+    max-cache-size: 1000
+    enable-cache: true
+
+  audit:
+    kafka:
+      topic: user.events
+      dlq-topic: user.events.dlq
+    enabled: true
+    kafka-topic: user.events
+    retention-days: 90
+
+  database:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/user_db}
+    username: ${DATABASE_USERNAME:user_service}
+    password: ${DATABASE_PASSWORD:user_service_password}
+    driver-class-name: org.postgresql.Driver
+    max-pool-size: 20
+    min-idle: 5
+    connection-timeout: 20s
+    idle-timeout: 5m
+    max-lifetime: 30m
+    leak-detection-threshold: 1m
+
+# ==========================================
+# 🔹 ПРОФИЛЬ: local (локальная разработка)
+# ==========================================
+---
+spring:
+  config:
+    activate:
+      on-profile: local
+  jpa:
+    hibernate:
+      ddl-auto: none
+      show-sql: false
+  datasource:
+    url: jdbc:postgresql://localhost:5432/user_db
+    username: user_service
+    password: user_service_password
+    driver-class-name: org.postgresql.Driver
+  data:
+    redis:
+      host: localhost
+      port: 6380
+      password: redis_password
+      timeout: 2000ms
+  kafka:
+    bootstrap-servers: localhost:9093
+    consumer:
+      group-id: user-service-group
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: http://localhost:8180/realms/messenger
+          jwk-set-uri: http://localhost:8180/realms/messenger/protocol/openid-connect/certs
+
+# Resilience4j (мягкие настройки для dev)
+resilience4j:
+  circuitbreaker:
+    instances:
+      keycloak:
+        registerHealthIndicator: true
+        slidingWindowSize: 10
+        failureRateThreshold: 50
+        waitDurationInOpenState: 10s
+        permittedNumberOfCallsInHalfOpenState: 3
+      kafka:
+        registerHealthIndicator: true
+        slidingWindowSize: 10
+        failureRateThreshold: 50
+  retry:
+    instances:
+      keycloak:
+        maxAttempts: 3
+        waitDuration: 1s
+        enableExponentialBackoff: true
+        exponentialBackoffMultiplier: 2
+      kafka:
+        maxAttempts: 3
+        waitDuration: 500ms
+  timelimiter:
+    instances:
+      keycloak:
+        timeoutDuration: 5s
+        cancelRunningFuture: true
+
+# ==========================================
+# 🔹 ПРОФИЛЬ: docker (для контейнеров)
+# ==========================================
+---
+spring:
+  config:
+    activate:
+      on-profile: docker
+
+  jpa:
+    hibernate:
+      ddl-auto: none
+    show-sql: false
+
+  datasource:
+    url: jdbc:postgresql://postgres:5432/user_db
+    username: user_service
+    password: ${DB_PASSWORD:user_service_password}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 30
+      minimum-idle: 10
+      connection-timeout: 20000
+      idle-timeout: 300000
+      max-lifetime: 1800000
+      leak-detection-threshold: 60000
+
+  data:
+    redis:
+      host: redis
+      port: 6379
+      password: ${REDIS_PASSWORD:redis_password}
+      timeout: 2000ms
+      lettuce:
+        pool:
+          max-active: 8
+          max-idle: 8
+          min-idle: 2
+
+  kafka:
+    bootstrap-servers: kafka:9092
+    consumer:
+      group-id: user-service-group
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        # ✅ ИЗМЕНЕНИЕ: Убрали неверную type.mapping
+        spring.json.trusted.packages: com.messenger
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://keycloak:8080/realms/messenger}
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://keycloak:8080/realms/messenger/protocol/openid-connect/certs}
+
+# Resilience4j (для docker)
+resilience4j:
+  circuitbreaker:
+    instances:
+      keycloak:
+        registerHealthIndicator: true
+        slidingWindowSize: 20
+        failureRateThreshold: 50
+        waitDurationInOpenState: 30s
+        permittedNumberOfCallsInHalfOpenState: 5
+      kafka:
+        registerHealthIndicator: true
+        slidingWindowSize: 20
+        failureRateThreshold: 50
+  retry:
+    instances:
+      keycloak:
+        maxAttempts: 3
+        waitDuration: 1s
+        enableExponentialBackoff: true
+      kafka:
+        maxAttempts: 3
+        waitDuration: 500ms
+  timelimiter:
+    instances:
+      keycloak:
+        timeoutDuration: 5s
+        cancelRunningFuture: true
+
+# ==========================================
+# 🔹 ПРОФИЛЬ: production (продакшен)
+# ==========================================
+---
+spring:
+  config:
+    activate:
+      on-profile: production
+
+  jpa:
+    hibernate:
+      ddl-auto: none
+    show-sql: false
+
+  datasource:
+    url: ${DATABASE_URL}
+    username: ${DATABASE_USERNAME}
+    password: ${DATABASE_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 50
+      minimum-idle: 10
+      connection-timeout: 10000
+      idle-timeout: 300000
+      max-lifetime: 1800000
+      leak-detection-threshold: 30000
+      connection-test-query: SELECT 1
+
+  data:
+    redis:
+      host: ${REDIS_HOST}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD}
+      timeout: 1000ms
+      lettuce:
+        pool:
+          max-active: 20
+          max-idle: 10
+          min-idle: 5
+
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS}
+    producer:
+      acks: all
+      retries: 5
+      properties:
+        enable.idempotence: true
+        delivery.timeout.ms: 120000
+
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI}
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI}
+
+server:
+  port: ${SERVER_PORT:8081}
+  shutdown: graceful
+  tomcat:
+    connection-timeout: 10000
+    threads:
+      max: 500
+      min-spare: 50
+    accept-count: 100
+    max-connections: 10000
+
+# Production logging (JSON для ELK/Splunk)
+logging:
+  level:
+    root: INFO
+    com.messenger: INFO
+    io.grpc: WARN
+  pattern:
+    console: ""
+  file:
+    name: /var/log/user-service/application.log
+  logback:
+    rollingpolicy:
+      max-file-size: 100MB
+      max-history: 30
+    encoder:
+      pattern: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - trace_id=%X{trace_id:-N/A} - %msg%n"
+
+# Resilience4j (строгие настройки для prod)
+resilience4j:
+  circuitbreaker:
+    instances:
+      keycloak:
+        registerHealthIndicator: true
+        slidingWindowSize: 50
+        failureRateThreshold: 50
+        waitDurationInOpenState: 60s
+        permittedNumberOfCallsInHalfOpenState: 10
+        automaticTransitionFromOpenToHalfOpenEnabled: true
+      kafka:
+        registerHealthIndicator: true
+        slidingWindowSize: 50
+        failureRateThreshold: 50
+        waitDurationInOpenState: 30s
+  retry:
+    instances:
+      keycloak:
+        maxAttempts: 5
+        waitDuration: 2s
+        enableExponentialBackoff: true
+        exponentialBackoffMultiplier: 2
+      kafka:
+        maxAttempts: 5
+        waitDuration: 1s
+        enableExponentialBackoff: true
+  timelimiter:
+    instances:
+      keycloak:
+        timeoutDuration: 5s
+        cancelRunningFuture: true
+      kafka:
+        timeoutDuration: 10s
+        cancelRunningFuture: true

@@ -1,0 +1,93 @@
+syntax = "proto3";
+
+package messenger.user.v1;
+
+option java_package = "com.messenger.grpc";
+option java_multiple_files = true;
+
+// 🔹 Сервис аутентификации и управления пользователями
+service UserService {
+  // Регистрация нового пользователя
+  rpc Register(RegisterRequest) returns (AuthResponse);
+
+  // Аутентификация (логин)
+  rpc Login(LoginRequest) returns (AuthResponse);
+
+  // Обновление токенов
+  rpc RefreshToken(RefreshTokenRequest) returns (AuthResponse);
+
+  // Выход из системы
+  rpc Logout(LogoutRequest) returns (LogoutResponse);
+
+  // Получение профиля
+  rpc GetUserProfile(UserProfileRequest) returns (UserProfileResponse);
+
+  // Обновление профиля
+  rpc UpdateUserProfile(UpdateUserProfileRequest) returns (UserProfileResponse);
+}
+
+// 🔹 Запросы
+message RegisterRequest {
+  string phone = 1;
+  optional string email = 2;
+  string username = 3;
+  string password = 4;
+  optional string user_agent = 5;
+  optional string ip_address = 6;
+}
+
+message LoginRequest {
+  string phone = 1;
+  string password = 2;
+  optional string user_agent = 3;
+  optional string ip_address = 4;
+}
+
+message RefreshTokenRequest {
+  string refresh_token = 1;
+}
+
+message LogoutRequest {
+  string refresh_token = 1;
+  optional string ip_address = 2;
+}
+
+message UserProfileRequest {
+  string user_id = 1;
+}
+
+message UpdateUserProfileRequest {
+  string user_id = 1;
+  optional string username = 2;
+  optional string avatar_url = 3;
+  optional string bio = 4;
+}
+
+// 🔹 Ответы
+message AuthResponse {
+  string access_token = 1;
+  string refresh_token = 2;
+  string user_id = 3;
+  string username = 4;
+  int64 expires_in = 5;
+}
+
+message LogoutResponse {
+  bool success = 1;
+}
+
+message UserProfileResponse {
+  string id = 1;
+  string username = 2;
+  optional string avatar_url = 3;
+  optional string bio = 4;
+  bool is_verified = 5;
+  int64 created_at = 6;
+  optional int64 last_seen_at = 7;
+  PresenceInfo presence = 8;
+}
+
+message PresenceInfo {
+  bool online = 1;
+  optional int64 last_seen = 2;
+}

@@ -1,0 +1,86 @@
+server:
+  port: 8083
+
+spring:
+  application:
+    name: messenger-gateway
+
+  cloud:
+    gateway:
+      default-filters:
+#        - AddRequestHeader=X-Trace-Id, %{X-Trace-Id}e
+#        - AddResponseHeader=X-Trace-Id, %{X-Trace-Id}e
+
+      routes:
+        - id: message-service
+          uri: http://localhost:8081
+          predicates:
+            - Path=/api/messages/**
+          filters:
+            - StripPrefix=1
+            - name: RequestRateLimiter
+              args:
+                redis-rate-limiter.replenishRate: 10
+                redis-rate-limiter.burstCapacity: 20
+                key-resolver: "#{@userKeyResolver}"
+
+        - id: delivery-service
+          uri: ws://localhost:8082
+          predicates:
+            - Path=/ws
+
+      redis:  # Только для RateLimiter
+        host: localhost
+        port: 6379
+        password: messenger_redis_password
+
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # ✅ localhost, НЕ keycloak!
+          issuer-uri: http://localhost:8080/realms/messenger
+          jwk-set-uri: http://localhost:8080/realms/messenger/protocol/openid-connect/certs
+
+  redis:  # Для общего использования
+    host: localhost
+    port: 6379
+    password: messenger_redis_password
+    timeout: 2000ms
+    lettuce:
+      pool:
+        enabled: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  metrics:
+    export:
+      prometheus:
+        enabled: true
+  tracing:
+    sampling:
+      probability: 1.0
+  zipkin:
+    tracing:
+      # ✅ localhost, НЕ zipkin!
+      endpoint: http://localhost:9411/api/v2/spans
+  health:
+    # ✅ Временно отключаем проблемные проверки
+    redis:
+      enabled: false
+    kafka:
+      enabled: false
+    ping:
+      enabled: true
+
+logging:
+  level:
+    root: INFO
+    com.messenger: DEBUG
+    org.springframework.cloud.gateway: DEBUG
+    org.springframework.security: DEBUG
+  pattern:
+    level: "%5p [${spring.application.name},%X{traceId:-},%X{spanId:-}]"

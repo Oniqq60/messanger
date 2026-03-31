@@ -1,0 +1,106 @@
+# ==========================================
+# 🔹 ПРОФИЛЬ: docker (Spring Boot настройки) application-production.yaml
+# ==========================================
+spring:
+  config:
+    activate:
+      on-profile: production
+  
+  jpa:
+    hibernate:
+      ddl-auto: none
+    show-sql: false
+
+  datasource:
+    url: ${DATABASE_URL}
+    username: ${DATABASE_USERNAME}
+    password: ${DATABASE_PASSWORD}
+    hikari:
+      maximum-pool-size: 50
+      max-lifetime: 1800000
+  
+  data:
+    redis:
+      host: ${REDIS_HOST}
+      password: ${REDIS_PASSWORD}
+  
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS}
+    producer:
+      acks: all
+      retries: 5
+      properties:
+        enable.idempotence: true
+    admin:
+      auto-create: false
+  
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI}
+
+logging:
+  level:
+    root: INFO
+    com.messenger: INFO
+  pattern:
+    console: ""
+  file:
+    name: /var/log/user-service/application.log
+  logback:
+    rollingpolicy:
+      max-file-size: 100MB
+      max-history: 30
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      keycloak:
+        waitDurationInOpenState: 60s
+        failureRateThreshold: 50
+  retry:
+    instances:
+      keycloak:
+        maxAttempts: 5
+        waitDuration: 2s
+
+# ==========================================
+# 🔹 APP-SPECIFIC PROPERTIES (production profile)
+# ==========================================
+app:
+  security:
+    jwt-issuer-uri: ${KEYCLOAK_ISSUER_URI}
+    jwk-set-uri: ${KEYCLOAK_JWK_SET_URI}
+    access-token-ttl-minutes: 10
+    refresh-token-ttl-days: 7
+    password-min-length: 12
+    enable-enumeration-protection: true
+
+  cache:
+    profile-ttl: 5m
+    max-cache-size: 5000
+    enable-cache: true
+
+  audit:
+    enabled: true
+    kafka-topic: user.events.prod
+    retention-days: 365
+
+  database:
+    hikari:
+      maximum-pool-size: 50
+      minimum-idle: 10
+      idle-timeout: 300000
+      connection-timeout: 10000
+      max-lifetime: 1800000
+      leak-detection-threshold: 30000
+    url: ${DATABASE_URL}
+    username: ${DATABASE_USERNAME}
+    password: ${DATABASE_PASSWORD}
+    max-pool-size: 50
+    min-idle: 10
+    connection-timeout: 10s
+    idle-timeout: 3m
+    max-lifetime: 20m
+    leak-detection-threshold: 30s

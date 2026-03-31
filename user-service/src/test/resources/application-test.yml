@@ -1,0 +1,27 @@
+spring:
+  config:
+    activate:
+      on-profile: test
+
+  jpa:
+    hibernate:
+      ddl-auto: none
+    show-sql: false
+
+  flyway:
+    enabled: false
+
+  kafka:
+    bootstrap-servers: ${spring.embedded.kafka.brokers}
+
+  data:
+    redis:
+      password: ""
+
+keycloak:
+  admin:
+    token-uri: http://localhost:8180/realms/messenger/protocol/openid-connect/token
+    client-id: test-client
+    client-secret: test-secret
+    username: test
+    password: test

@@ -1,0 +1,84 @@
+# ==========================================
+# 🔹 Maven / Java
+# ==========================================
+target/
+pom.xml.tag
+pom.xml.releaseBackup
+pom.xml.versionsBackup
+pom.xml.next
+release.properties
+dependency-reduced-pom.xml
+buildNumber.properties
+.mvn/timing.properties
+.mvn/wrapper/maven-wrapper.jar
+
+# ==========================================
+# 🔹 IDE / Editor
+# ==========================================
+.idea/
+*.iml
+*.ipr
+*.iws
+*.wsdl
+.vscode/
+*.swp
+*.swo
+*~
+
+# ==========================================
+# 🔹 OS / System
+# ==========================================
+.DS_Store
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# ==========================================
+# 🔹 Logs & Temp
+# ==========================================
+*.log
+logs/
+*.tmp
+*.bak
+*.orig
+*.rej
+
+# ==========================================
+# 🔹 Secrets (КРИТИЧНО!)
+# ==========================================
+# Никогда не коммить секреты!
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+*.crt
+*.p12
+*.jks
+*.keystore
+src/main/resources/application-secret.yml
+
+# ==========================================
+# 🔹 Docker / Compose
+# ==========================================
+docker-compose.override.yml  # Локальные оверрайды
+
+# ==========================================
+# 🔹 Generated / Build
+# ==========================================
+src/main/generated/
+src/test/generated/
+*.jar
+*.war
+*.nar
+*.ear
+*.zip
+*.tar.gz
+
+# ==========================================
+# 🔹 Test / Coverage
+# ==========================================
+.coverage
+jacoco.exec
+cobertura.ser
